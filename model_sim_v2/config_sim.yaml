@@ -1,0 +1,191 @@
+# gpu config
+accelerator: gpu
+devices: [4]
+
+# log config
+log_dir: ./log_v2_test
+resume: /disk2/cqjiang/reference_channel_selection/log_v2_test/ABnet/ckpts/version_0/epoch=0-step=1277-pesq=3.05.ckpt # if want to resume, specify ckpt path
+
+#test config
+#网络名称，Fasnet，ABnet，Fasnet_TAC，Mcnet
+test_net_name: ABnet
+test_val_channel_num: 6
+#up_bound,nearest,based,proposed
+test_type: proposed
+ref_len: 4000
+
+# inference config epoch24/disk2/cqjiang/reference_channel_selection/log/Fasnet_TAC/ckpts/version_0/epoch=25-step=33227-pesq=2.53.ckpt
+ckpt_path: /disk2/cqjiang/reference_channel_selection/log_v2/ABnet/ckpts/version_0/epoch=0-step=1277-pesq=3.05.ckpt
+#/disk2/cqjiang/reference_channel_selection/log/Mcnet/ckpts/version_0/epoch=39-step=51119-pesq=3.07.ckpt
+#/disk2/cqjiang/reference_channel_selection/log/Fasnet/ckpts/version_0/epoch=19-step=25559-pesq=2.47.ckpt
+#/disk2/cqjiang/reference_channel_selection/log/Fasnet_TAC/ckpts/version_0/epoch=25-step=33227-pesq=2.53.ckpt
+# dataset config
+dataset_config:
+  batch_size: 10
+  cut_len: 64000  # length of training samples: 4s
+  num_workers: 2  # dataloader workers
+  train_src_dir: /disk3/hyyan/dataset/ad_hoc/train/noisy
+  train_tgt_dir: /disk3/hyyan/dataset/ad_hoc/train/reverb_clean
+  val_src_dir: /disk3/hyyan/dataset/ad_hoc/val/noisy
+  val_tgt_dir: /disk3/hyyan/dataset/ad_hoc/val/reverb_clean
+  test_src_dir: /disk3/hyyan/dataset/ad_hoc/test/noisy
+  test_tgt_dir: /disk3/hyyan/dataset/ad_hoc/test/reverb_clean
+  
+#网络名称，Fasnet，ABnet，Fasnet_TAC，Mcnet
+
+
+# training config
+net_name: ABnet
+
+#all nets ckpt path
+FaSNet_ckpt_path: /disk2/cqjiang/reference_channel_selection/all_nets_make_label/MyFasNet/log_fasnet/ckpts/version_0/epoch=99-step=159699-sisdr=12.25.ckpt
+FaSNet_TAC_ckpt_path: /disk2/cqjiang/reference_channel_selection/all_nets_make_label/MyFasNet/log_fasnet_tac/ckpts/version_0/epoch=99-step=319399-sisdr=12.58.ckpt
+ABNet_ckpt_path: /disk2/cqjiang/reference_channel_selection/all_nets_make_label/ABNet/log/ckpts/version_0/epoch=83-step=268295-pesq=2.94.ckpt
+McNet_ckpt_path: /disk2/cqjiang/reference_channel_selection/all_nets_make_label/MyMcNet/logs_reverb/McNet/version_0/checkpoints/epoch194_criteria14.43_sdr14.43.ckpt
+
+max_epochs: 1000
+val_check_interval: 1.0  # validate every 0.5 epochs
+gradient_clip_val: 5.0
+g_opt:
+  lr: 5.0e-4
+  betas: [0.8, 0.99]
+d_opt:
+  lr: 5.0e-4
+  betas: [0.8, 0.99]
+g_sch:
+  step_size: 1
+  gamma: 0.98
+  verbose: true
+d_sch:
+  step_size: 1
+  gamma: 0.98
+  verbose: true
+
+
+
+
+# model config and loss weights
+model_config:
+  num_channels: 16
+  n_fft: 512
+  hop_length: 256
+  compress_factor: 0.3
+  all_channels: 6
+weights:
+  complex: 0.1
+  mag: 0.9
+  adv: 0.05
+selector_config:
+  channels: 6
+  features: [257, 16]
+  n_heads: 3
+
+
+
+#ABNET
+ABNET_config:
+  num_channels: 16
+  n_fft: 512
+  hop_length: 256
+  compress_factor: 0.3
+weights:
+  complex: 0.1
+  mag: 0.9
+  adv: 0.05
+#FasNet_FasNet_TAC
+FasNet_FasNet_TAC_config:
+  enc_dim: 64
+  feature_dim: 64
+  hidden_dim: 128
+  layer: 4
+  segment_size: 50
+  nspk: 1
+  win_len: 4
+  context_len: 16
+  sr: 16000
+#MCnet
+MCnet_config:
+  io:
+    class_path: src.model.mc_net.cIRMIO
+    init_args:
+      selected_channels:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      ref_channel: 0
+      loss_func: src.model.mc_net.stft_y_mse
+      ft_len: 512
+      ft_hop: 256
+      sliding_window_len: 192
+      use_cumulative_normalization: true
+  freq:
+    class_path: src.model.mc_net.RNN_FC
+    init_args:
+      input_size: 12
+      output_size: 64
+      hidden_size: 128
+      num_layers: 1
+      bidirectional: true
+      act_funcs:
+      - ''
+      - ReLU
+      use_FC: true
+  narr:
+    class_path: src.model.mc_net.RNN_FC
+    init_args:
+      input_size: 76
+      output_size: 64
+      hidden_size: 256
+      num_layers: 1
+      bidirectional: false
+      act_funcs:
+      - ''
+      - ReLU
+      use_FC: true
+  sub:
+    class_path: src.model.mc_net.RNN_FC
+    init_args:
+      input_size: 327
+      output_size: 64
+      hidden_size: 384
+      num_layers: 1
+      bidirectional: false
+      act_funcs:
+      - ''
+      - ReLU
+      use_FC: true
+  full:
+    class_path: src.model.mc_net.RNN_FC
+    init_args:
+      input_size: 70
+      output_size: 2
+      hidden_size: 128
+      num_layers: 1
+      bidirectional: true
+      act_funcs:
+      - ''
+      - ''
+      use_FC: true
+  order:
+  - freq
+  - narr+X
+  - sub3+XrMag
+  - full4freq+XrMag
+  sub_freqs:
+  - 3
+  - 2
+  look_past_and_ahead:
+  - 5
+  - 0
+  learning_rate: 0.001
+  optimizer_kwargs: {}
+  lr_scheduler: ExponentialLR
+  lr_scheduler_kwargs:
+    gamma: 0.992
+  exp_name: exp
+  use_dense_net: false
+  use_time_domain_loss: false
+  
