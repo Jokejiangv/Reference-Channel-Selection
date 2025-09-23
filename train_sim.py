@@ -1,0 +1,48 @@
+import pytorch_lightning as pl
+import yaml
+from argparse import ArgumentParser
+from pathlib import Path
+from pytorch_lightning.loggers import TensorBoardLogger
+from pytorch_lightning.callbacks import ModelCheckpoint
+
+
+from model_sim_v2.model import Model
+from model_sim_v2.data_module import DataModule
+
+
+def main(args):
+    pl.seed_everything(3407)
+
+    with open(args.config, 'r') as f:
+        config = yaml.safe_load(f)
+    
+    logger = TensorBoardLogger(save_dir=Path(config['log_dir'])/ f'{config["net_name"]}', name='tensorboard')
+    ckpt_dir = Path(config['log_dir'])/ f'{config["net_name"]}' / f'ckpts/version_{logger.version}' #change your folder, where to save files
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+
+    config['ckpt_dir'] = ckpt_dir
+    model = Model(config=config)
+    data_module = DataModule(**config['dataset_config'])
+
+    checkpoint_callback_last = ModelCheckpoint(dirpath=ckpt_dir, save_on_train_epoch_end=True, filename='{epoch}-last')
+    
+    trainer = pl.Trainer(
+        accelerator=config['accelerator'],
+        devices=config['devices'],
+        max_epochs=config['max_epochs'],
+        val_check_interval=config['val_check_interval'],
+        callbacks=[checkpoint_callback_last],
+        logger=logger,
+        # strategy='ddp' if len(config['devices']) > 1 else None,
+    )
+
+    trainer.fit(model, data_module, ckpt_path=config['resume'])
+
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser()
+    parser.add_argument('--config', type=str, default='./model_sim_v2/config_sim.yaml')
+    args = parser.parse_args()
+
+    main(args)
